@@ -1,0 +1,5 @@
+node_modules/
+dist/
+tests/out/
+tools/fonts/
+__pycache__/

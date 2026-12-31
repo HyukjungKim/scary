@@ -1,0 +1,36 @@
+// 캔버스로 그리는 인쇄물·사진·필기·화면
+import * as THREE from 'three';
+const HAND='"NanumPen",cursive',SER='"Gowun",serif';
+export const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');f&&f(x,w,h);return c};
+export const tex=(c,srgb=true)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=8;return t};
+let seed=1;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};const rs=s=>{seed=s};
+export function age(x,w,h,{stain=6,grain=18,edge=.5,tint='120,80,34'}={}){
+  for(let i=0;i<stain;i++){const a=R()*w,b=R()*h,r=(.08+R()*.3)*w,g=x.createRadialGradient(a,b,r*.2,a,b,r);g.addColorStop(0,`rgba(${tint},${.05+R()*.12})`);g.addColorStop(.85,`rgba(${tint},${.05+R()*.1})`);g.addColorStop(1,`rgba(${tint},0)`);x.fillStyle=g;x.fillRect(0,0,w,h)}
+  const g=x.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,Math.max(w,h)*.72);g.addColorStop(0,'rgba(80,50,20,0)');g.addColorStop(1,`rgba(70,42,16,${edge})`);x.fillStyle=g;x.fillRect(0,0,w,h);
+  const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(R()-.5)*grain;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0);
+}
+const line=(x,...p)=>{x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.stroke()};
+export function hand(x,s,X,Y,size,col='#22242e',rot=0,al='left'){x.save();x.translate(X,Y);x.rotate(rot);x.font=`${size}px ${HAND}`;x.fillStyle=col;x.textAlign=al;x.textBaseline='middle';x.fillText(s,0,0);x.restore()}
+export function serif(x,s,X,Y,size,col='#222',al='center',b=''){x.font=`${b} ${size}px ${SER}`;x.fillStyle=col;x.textAlign=al;x.textBaseline='middle';x.fillText(s,X,Y)}
+export function calendar(){rs(3);return tex(cv(512,700,(x,w,h)=>{x.fillStyle='#d9d1bb';x.fillRect(0,0,w,h);x.fillStyle='#7d2a22';x.fillRect(0,0,w,120);serif(x,'2026  12',w/2,64,64,'#e8dcc4','center','700');const D='일월화수목금토';for(let i=0;i<7;i++)serif(x,D[i],50+i*69,160,30,i?'#444':'#9b2a22');for(let d=1;d<=31;d++){const c=(d+1)%7,r=((d+1)/7)|0;serif(x,''+d,50+c*69,225+r*78,36,c?'#2b2b2b':'#9b2a22');if([3,8,11,17,19,24].includes(d))hand(x,'정리',50+c*69,253+r*78,22,'#3a4d86',-.1,'center')}hand(x,'○',50+((31+1)%7)*69,225+(((31+1)/7)|0)*78,78,'#a22',0,'center');age(x,w,h,{edge:.4})}))}
+const kc={};export function keyMat(s,bg='#cfc6ae',fg='#222',glow=0){return kc[s+bg]??=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,vertexColors:true,roughness:.5,map:tex(cv(128,128,(x)=>{rs(9);x.fillStyle=bg;x.fillRect(0,0,128,128);serif(x,s,64,70,/[가-힣]/.test(s)?46:72,fg,'center','700');const g=x.createRadialGradient(64,64,10,64,64,80);g.addColorStop(0,'rgba(60,40,20,.25)');g.addColorStop(1,'rgba(60,40,20,0)');x.fillStyle=g;x.fillRect(0,0,128,128)})),emissive:glow?0x2255aa:0,emissiveIntensity:glow})}
+export function matchboxMat(){return new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.75,vertexColors:true,map:tex(cv(512,320,(x,w,h)=>{rs(8);x.fillStyle='#b2381f';x.fillRect(0,0,w,h);x.strokeStyle='#e6cf9a';x.lineWidth=8;x.strokeRect(18,18,w-36,h-36);x.fillStyle='#e6cf9a';x.beginPath();x.arc(w/2,130,70,0,7);x.fill();x.fillStyle='#b2381f';x.beginPath();x.moveTo(w/2,70);x.quadraticCurveTo(w/2+50,130,w/2,185);x.quadraticCurveTo(w/2-50,130,w/2,70);x.fill();serif(x,'갈매 성냥',w/2,255,52,'#f0dcae','center','700');age(x,w,h,{stain:8})}))})}
+// 빛바랜 사진 속 사람
+let FAM=null;export const setFamily=im=>{FAM=im};
+// 가족사진: 입체로 찍은 원본 위에 도려낸 얼굴, 접힌 금, 날짜, 바랜 빛
+export function photo(kind,w=640,h=460){rs(17+kind);const c=cv(w,h,(x)=>{x.drawImage(FAM,0,0,w,h);x.globalCompositeOperation='multiply';x.fillStyle='#b9b0a2';x.fillRect(0,0,w,h);x.globalCompositeOperation='source-over';
+    let g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'rgba(255,214,140,.30)');g.addColorStop(.4,'rgba(255,220,160,.06)');g.addColorStop(1,'rgba(120,60,20,.22)');x.fillStyle=g;x.fillRect(0,0,w,h);
+    if(kind===0){x.save();x.globalCompositeOperation='destination-out';x.fillStyle='#000';x.beginPath();const X=FACE[0]*w,Y=FACE[1]*h,r=23;for(let i=0;i<=17;i++){const a=i/17*6.283,q=r*(.90+R()*.2);x.lineTo(X+Math.cos(a)*q,Y+Math.sin(a)*q*1.22)}x.fill();x.restore()}
+    x.globalCompositeOperation='source-atop';x.strokeStyle='rgba(250,244,226,.85)';x.lineWidth=1.6;x.beginPath();x.moveTo(0,h*.60);x.lineTo(w*.38,h*.612);x.lineTo(w,h*.592);x.stroke();x.strokeStyle='rgba(60,40,20,.35)';x.lineWidth=1;x.beginPath();x.moveTo(0,h*.604);x.lineTo(w*.38,h*.616);x.lineTo(w,h*.596);x.stroke();
+    x.font='26px monospace';for(const[k,a]of[[5,.35],[0,.95]]){x.globalAlpha=a;x.shadowColor='#ff7a20';x.shadowBlur=k*2;x.fillStyle='#ffb055';x.fillText("'98  8 15",w-164,h-24)}x.globalAlpha=1;x.shadowBlur=0;
+    const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(R()+R()-1)*26;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0);
+  });return tex(cv(w+50,h+50,(x)=>{x.fillStyle='#e6dcc2';x.fillRect(0,0,w+50,h+50);x.clearRect(25,25,w,h);x.drawImage(c,25,25)}))}
+const FACE=[.505,.328];
+// 벽 액자: i가 늘수록 아주 조금씩 다르다
+export function framePhoto(i){rs(41);return tex(cv(384,512,(x,w,h)=>{let g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5d584c');g.addColorStop(.6,'#8d836c');g.addColorStop(1,'#4a4236');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='#3a352c';x.fillRect(60,120,w-120,250);x.fillStyle='#575042';x.fillRect(150,190,84,180);x.fillStyle='#1c1914';x.fillRect(158,198,68,172);x.fillStyle='#2b271f';x.beginPath();x.moveTo(40,125);x.lineTo(w/2,60);x.lineTo(w-40,125);x.fill();
+  if(i>=1){x.filter='blur(2px)';x.fillStyle='rgba(150,140,120,.55)';x.beginPath();x.ellipse(192,262-i*2,9+i*1.5,13+i*2,0,0,7);x.fill();x.fillRect(180-i,276,24+i*2,94);x.filter='none'}
+  if(i>=2){x.filter='blur(1.5px)';x.fillStyle='rgba(165,152,130,.75)';x.beginPath();x.ellipse(192,300,8,6,0,0,7);x.fill();x.filter='none'}
+  if(i>=3){x.filter='blur(3px)';x.fillStyle='rgba(175,165,145,.8)';x.beginPath();x.ellipse(192,300,46,64,0,0,7);x.fill();x.fillRect(100,350,184,170);x.fillStyle='rgba(20,15,10,.75)';x.beginPath();x.ellipse(192,328,30,9,0,0,7);x.fill();x.filter='none'}
+  x.fillStyle='rgba(180,130,60,.16)';x.fillRect(0,0,w,h);age(x,w,h,{edge:.6,grain:34})}))}
+export function dial(){rs(5);return tex(cv(1024,1024,(x,w)=>{const g=x.createRadialGradient(512,512,60,512,512,512);g.addColorStop(0,'#e4d8b8');g.addColorStop(.8,'#d6c69c');g.addColorStop(1,'#a88f5e');x.fillStyle=g;x.fillRect(0,0,w,w);x.translate(512,512);x.strokeStyle='#241c14';for(let i=0;i<60;i++){x.save();x.rotate(i*Math.PI/30);x.lineWidth=i%5?4:12;x.beginPath();x.moveTo(0,-470);x.lineTo(0,i%5?-448:-436);x.stroke();x.restore()}x.lineWidth=3;x.beginPath();x.arc(0,0,474,0,7);x.stroke();x.beginPath();x.arc(0,0,432,0,7);x.stroke();const N=['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI'];for(let i=0;i<12;i++){x.save();x.rotate(i*Math.PI/6);x.translate(0,-358);serif(x,N[i],0,0,100,'#1e1710','center','700');x.restore()}serif(x,'갈 마 시 계 점',0,-170,42,'#4a3820');x.strokeStyle='rgba(60,40,20,.6)';x.lineWidth=2;x.beginPath();x.arc(0,0,210,0,7);x.stroke();x.setTransform(1,0,0,1,0,0);x.strokeStyle='rgba(60,40,20,.35)';for(let i=0;i<16;i++){let a=R()*1024,b=R()*1024;x.lineWidth=.8+R();x.beginPath();x.moveTo(a,b);for(let k=0;k<9;k++){a+=(R()-.5)*90;b+=(R()-.5)*90;x.lineTo(a,b)}x.stroke()}age(x,w,w,{stain:14,edge:.55})}))}
+export {R,rs,line,HAND,SER};

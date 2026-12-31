@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>세 번째 상자</title>
+<meta name="claude:search" content="A first-person horror game in Korean for phones, played seated at a dark workbench under one desk lamp. The player turns, cleans, opens and repairs objects from boxes by touch, decides what to do with each, and reacts to sounds in the room. Portrait 3D graphics, spatial audio, autosave.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#050505"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.png"><link rel="apple-touch-icon" href="./icon.png">
+<link rel="stylesheet" href="/src/ui/style.css"></head>
+<body><canvas id="c" aria-label="작업대"></canvas>
+<div id="ui">
+ <button id="pause" class="corner" aria-label="멈춤"><i></i><i></i></button>
+ <button class="edge" id="eL" data-v="door"><span>문</span></button><button class="edge" id="eR" data-v="phone"><span>전화</span></button><button class="edge" id="eU" data-v="window"><span>창</span></button><button class="edge" id="eD" data-v="under"><span>책상 밑</span></button><button class="edge" id="eB" data-v="back"><span>작업대로</span></button>
+ <div id="cap" role="status" aria-live="polite"></div><div id="tip"></div><div id="acts"></div><div id="ghostf"></div><div id="ring"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/></svg></div>
+</div>
+<div id="black"></div><div id="card"></div>
+<div id="title"><div class="ttl"><h1>세 번째<br>상자</h1></div><div class="menu"><p id="load">물건을 꺼내는 중 <b>0</b></p><button id="cont" hidden>이어서</button><button id="new" hidden>처음부터</button><p class="note" id="note" hidden>헤드폰을 쓰면 소리의 방향이 들립니다.<br>무서운 장면과 갑작스러운 소리가 있습니다.</p></div></div>
+<div id="menu" hidden><h2>멈춤</h2><label>소리 <input id="vol" type="range" min="0" max="100" value="80"></label><label>밝기 <input id="bri" type="range" min="70" max="170" value="100"></label><label class="sw"><input id="low" type="checkbox"> 화질 낮추기 (다시 열 때 적용)</label><label class="sw"><input id="hint" type="checkbox" checked> 멈춰 있으면 손짓 알려주기</label><button id="res">계속하기</button><button id="quit">처음 화면으로</button><p class="note">물건 하나를 시작할 때마다 저절로 저장됩니다.</p></div>
+<div id="land"><p>세로로 들어 주세요.</p></div>
+<script type="module" src="/src/main.js"></script></body></html>
