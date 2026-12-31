@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {Snd} from '../core/audio.js';import {Room} from '../world/room.js';import {Figure,Visitor,Hands} from '../world/figure.js';import {Fire,burnable} from '../world/fire.js';import {model,MAT} from '../core/assets.js';
 const V=THREE.Vector3;export const v=(x,y,z)=>new V(x,y,z);const $=s=>document.querySelector(s);
-export class Abort extends Error{}
+export const DESK=.095;export class Abort extends Error{}
 export const VIEWS={desk:{p:[0,6.0,8.0],l:[0,1.9,-1.8],f:58},work:{p:[0,5.4,6.1],l:[0,1.35,.2],f:42},door:{p:[-1,5.0,3.4],l:[-15,2.4,2],f:60},window:{p:[0,5.2,1.6],l:[0,5.6,-9.5],f:60},phone:{p:[5.0,5.4,3.4],l:[10.2,-.4,1.5],f:50},under:{p:[0,-1.9,6.6],l:[0,-5.4,-1.6],f:62},tin:{p:[5.4,6.4,6.4],l:[6.3,1.3,-.5],f:50},tray:{p:[-5.4,6.2,6.0],l:[-6.1,.5,.2],f:50},seal:{p:[0,5.4,6.1],l:[0,1.1,.2],f:44},title:{p:[1.6,4.6,8.6],l:[-.5,2.6,-2],f:56}};
 export class Stage{
   constructor(gfx){this.gfx=gfx;this.scene=gfx.scene;this.cam=gfx.cam;this.room=new Room(gfx);const low=gfx.low;this.fig=new Figure(this.scene,low);this.vis=new Visitor(this.scene);this.hands=new Hands(this.scene);this.fire=new Fire(this.scene,v(6.4,.25,-.6));this.fireT=0;
@@ -12,8 +12,13 @@ export class Stage{
     this.ray=new THREE.Raycaster();this.ptr={x:0,y:0,on:false,id:null};this.bindInput();this.setAnimated();
     this.w3=new THREE.Vector3;
   }
-  flaps(k,b=this.box){const n=b.nodes,a=k*2.2;n.flapF.rotation.x=-0+a*1.0;n.flapK.rotation.x=-a;n.flapL.rotation.z=a;n.flapR.rotation.z=-a;n.flapL.position.y=n.flapR.position.y=2.24;b.k=k}
+  flaps(k,b=this.box){/* 0: 덮임. 1: 앞날개는 안으로 접고 나머지는 밖으로 젖혀 늘어뜨림 */const n=b.nodes,P=Math.PI;n.flapF.rotation.x=P-k*1.5;n.flapK.rotation.x=P-k*(P+.75);n.flapL.rotation.z=-P+k*(P+1.2);n.flapR.rotation.z=P-k*(P+1.1);n.flapL.position.y=n.flapR.position.y=2.24;b.k=k}
   setAnimated(){this.updates.clear()}
+  // ---- 물건이 책상 속으로 꺼지지 않게 ----
+  /** 메시마다 여러 방향의 끝점만 뽑아 두고, 가장 낮은 점이 책상보다 낮으면 그만큼 들어 올린다 */
+  hull(G){if(G.userData.hull&&G.userData.hv===G.attributes.position.count)return G.userData.hull;const p=G.attributes.position,D=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])if(x||y||z)D.push([x,y,z,-1e9,0]);const st=Math.max(1,p.count/6000|0);for(let i=0;i<p.count;i+=st){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);for(const d of D){const k=x*d[0]+y*d[1]+z*d[2];if(k>d[3]){d[3]=k;d[4]=i}}}G.userData.hv=p.count;return G.userData.hull=[...new Set(D.map(d=>d[4]))].map(i=>new V().fromBufferAttribute(p,i))}
+  lowest(root){let m=1e9;const w=this.wq??=new V;root.updateWorldMatrix(true,true);const f=o=>{if(!o.visible||o.userData.soft||o.isSprite)return;if(o.isMesh&&!o.isInstancedMesh&&o.geometry.attributes.position?.count){for(const q of this.hull(o.geometry)){const y=w.copy(q).applyMatrix4(o.matrixWorld).y;if(y<m)m=y}}for(const c of o.children)f(c)};f(root);return m}
+  keepAbove(){if(!this.item||this.view!=='work'||this.item.userData.soft)return;const y=this.lowest(this.hold);if(y<DESK)this.hold.position.y+=DESK-y}
   // ---- 시간 ----
   wait(s){const g=this.gen;return new Promise((res,rej)=>this.waits.push({t:this.time+s,res,rej,g}))}
   until(f,to=1e9){const g=this.gen;return new Promise((res,rej)=>this.waits.push({f,t:this.time+to,res,rej,g}))}
@@ -23,7 +28,7 @@ export class Stage{
     dt*=this.speed;this.time+=dt;this.tick++;const w=this.waits;this.waits=[];for(const x of w){let ok=false;try{ok=x.f?x.f():false}catch(e){console.error(e);ok=true}if(ok||this.time>=x.t)x.res(ok);else this.waits.push(x)}
     for(const u of[...this.updates])if(u(dt)===false)this.updates.delete(u);
     this.room.view=this.view;if(this.pl){this.pl.intensity+=((this.view==='phone'?5:0)-this.pl.intensity)*Math.min(1,dt*2)}this.room.update(dt);this.fig.update(dt);this.vis.update(dt);this.hands.update(dt);this.fire.update(dt,this.fireT);
-    if(this.verb){this.idle+=dt;this.verb.update?.(dt);this.hintUI(dt)}else $('#ghostf').style.opacity=0;
+    if(this.verb){this.idle+=dt;this.verb.update?.(dt);this.hintUI(dt)}else $('#ghostf').style.opacity=0;this.keepAbove();
     this.camera(dt);this.fear+=(this.fearT-this.fear)*(1-Math.exp(-dt*1.4));this.gfx.fx.fear=Math.min(1,this.fear);
   }
   camera(dt){const W=this.camOv||VIEWS[this.view];const k=1-Math.exp(-dt*this.camK);const a=this.gfx.w/this.gfx.h;const wide=Math.max(0,a-.5);this.cp.lerp(this.w3.set(...W.p),k);this.cl.lerp(this.w3.set(...W.l),k);this.cf+=((W.f+Math.max(0,.46-a)*60)-this.cf)*k;
@@ -35,8 +40,8 @@ export class Stage{
   say(s,{t,cls='',wait=true,hold=false}={}){const c=$('#cap');const id=this.capGen=(this.capGen||0)+1;c.textContent=s;c.className='on '+cls;this.lastCap=s;(this.log??=[]).push(s);const d=t??(1.8+s.length*.108);const p=hold?Promise.resolve():this.wait(d).then(()=>{if(this.capGen===id)c.className=cls});p.catch(()=>{});return wait?p:Promise.resolve()}
   hush(){this.capGen=(this.capGen||0)+1;$('#cap').className=''}
   tip(s){const t=$('#tip');if(!s){t.className='';return}t.textContent=s;t.className='on';const id=this.tipG=(this.tipG||0)+1;this.wait(7).then(()=>{if(this.tipG===id)t.className=''}).catch(()=>{})}
-  acts(list,{holdT=0}={}){const a=$('#acts');a.innerHTML='';this.actList=list;return new Promise((res,rej)=>{const g=this.gen;const done=i=>{if(this.gen!==g||this.actList!==list)return;this.actsOff();res(i)};list.forEach((s,i)=>{const b=document.createElement('button');b.innerHTML='<span></span>';b.firstChild.textContent=s;a.append(b);if(!holdT){b.onclick=()=>{Snd.play('key',{g:.5});done(i)}}else{let on=false,p=0;const st=e=>{e.preventDefault();if(on)return;on=true;const f=dt=>{if(!on||this.gen!==g||this.actList!==list){b.style.setProperty('--p',0);return false}p+=dt/holdT;b.style.setProperty('--p',Math.min(1,p));if(p>=1){done(i);return false}};p=0;this.updates.add(f)};b.addEventListener('pointerdown',st);for(const q of['pointerup','pointerleave','pointercancel'])b.addEventListener(q,()=>on=false);b.oncontextmenu=e=>e.preventDefault()}});this.actPick=done;a.classList.add('on');this.waits.push({f:()=>this.actList!==list,t:1e9,res:()=>res(-1),rej,g})})}
-  actsOff(){this.actList=null;$('#acts').className=''}
+  acts(list,{holdT=0}={}){const a=$('#acts');a.innerHTML='';this.actList=list;return new Promise((res,rej)=>{const g=this.gen;const done=i=>{if(this.gen!==g||this.actList!==list)return;this.actsOff();res(i)};list.forEach((s,i)=>{const b=document.createElement('button');b.innerHTML='<span></span>';b.firstChild.textContent=s;a.append(b);if(!holdT){b.onclick=()=>{Snd.play('key',{g:.5});done(i)}}else{let on=false,p=0;const st=e=>{e.preventDefault();if(on)return;on=true;const f=dt=>{if(!on||this.gen!==g||this.actList!==list){b.style.setProperty('--p',0);return false}p+=dt/holdT;b.style.setProperty('--p',Math.min(1,p));if(p>=1){done(i);return false}};p=0;this.updates.add(f)};b.addEventListener('pointerdown',st);for(const q of['pointerup','pointerleave','pointercancel'])b.addEventListener(q,()=>on=false);b.oncontextmenu=e=>e.preventDefault()}});this.actPick=done;a.classList.add('on');document.body.classList.add('asking');this.waits.push({f:()=>this.actList!==list,t:1e9,res:()=>res(-1),rej,g})})}
+  actsOff(){this.actList=null;document.body.classList.remove('asking');$('#acts').className=''}
   black(on,t=.8){const b=$('#black');b.style.transitionDuration=t/Math.max(1,this.speed)+'s';b.classList.toggle('on',on);return this.wait(t)}
   async card(h,s='',t=3.2){const c=$('#card');c.innerHTML='';const b=document.createElement('div');const x=document.createElement('b');x.textContent=h;b.append(x);if(s){const m=document.createElement('small');m.textContent=s;b.append(m)}c.append(b);c.classList.add('on');await this.wait(t);c.classList.remove('on');await this.wait(1.2)}
   // ---- 입력 ----

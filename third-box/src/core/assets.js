@@ -5,7 +5,7 @@ import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {setFamily} from '../world/art.js';
 const B='./assets/';const texL=new THREE.TextureLoader(),gl=new GLTFLoader();gl.setMeshoptDecoder(MeshoptDecoder);
-export const TEX={},GLB={},MAT={};export let ENV=null;
+export const TEX={},GLB={},MAT={},SDF={};export let ENV=null;
 const TN=['desk','wooddark','woodlight','floor','wall','brass','tarnish','iron','steel','cotton','canvas','curtain','paper','card','lacquer','nacre','ceramic','plastic','leather','rubber','mud','skin'];
 const GN=['room','bowl','chest','shoe','shoeworn','clock','latch','flip','recorder','flash','mirror','sewing','tray','tools','cbox','figA','figB','figC','pig'];
 export async function loadAll(gfx,onP){
@@ -13,8 +13,9 @@ export async function loadAll(gfx,onP){
   const lt=(name,srgb,wrap=true)=>texL.loadAsync(B+'tex/'+name+'.webp').then(t=>{t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;if(wrap)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=an;TEX[name]=t;return tick(t)});
   const jobs=[];for(const k of TN)jobs.push(lt(k+'_c',1),lt(k+'_n',0),lt(k+'_r',0));
   jobs.push(lt('light',1,false).then(t=>{t.channel=1;t.flipY=false}),lt('family',1,false).then(t=>setFamily(t.image)),lt('sil_figA',0,false),lt('sil_figC',0,false));
+  for(const k of['figA','figC'])jobs.push(fetch(B+'models/'+k+'.sdf').then(r=>{if(!r.ok)throw Error(k);return r.arrayBuffer()}).then(b=>{SDF[k]=b;tick()}));
   for(const k of GN)jobs.push(gl.loadAsync(B+'models/'+k+'.glb').then(g=>{fixUV(g.scene);GLB[k]=g.scene;tick()}));
-  jobs.push(new HDRLoader().loadAsync(B+'env.hdr').then(t=>{t.mapping=THREE.EquirectangularReflectionMapping;const p=new THREE.PMREMGenerator(gfx.r);ENV=p.fromEquirectangular(t).texture;t.dispose();p.dispose();tick()}));
+  jobs.push(new HDRLoader().loadAsync(B+'env.hdr').then(t=>{t.mapping=THREE.EquirectangularReflectionMapping;/* 아래쪽 반구에 비친 작업대가 너무 밝고 푸르게 되비치지 않게 가라앉힌다 */{const d=t.image.data,W=t.image.width,H=t.image.height,F=d instanceof Uint16Array,g=x=>F?THREE.DataUtils.fromHalfFloat(x):x,s=x=>F?THREE.DataUtils.toHalfFloat(x):x,q=d.length/W/H;for(let y=0;y<H;y++){const k=Math.min(1,Math.max(0,(y/H-.5)/.08));for(let x=0;x<W;x++){const i=(y*W+x)*q;d[i]=s(g(d[i])*(1-.36*k));d[i+1]=s(g(d[i+1])*(1-.56*k));d[i+2]=s(g(d[i+2])*(1-.44*k))}}t.needsUpdate=true}const p=new THREE.PMREMGenerator(gfx.r);ENV=p.fromEquirectangular(t).texture;t.dispose();p.dispose();tick()}));
   await Promise.all(jobs);gfx.scene.environment=ENV;gfx.scene.environmentIntensity=.55;defs();
 }
 function fixUV(o){const done=new Set();o.traverse(m=>{if(!m.isMesh||done.has(m.geometry))return;done.add(m.geometry);const a=m.geometry.attributes.uv;if(!a)return;const f=new Float32Array(a.count*2);for(let i=0;i<a.count;i++){f[i*2]=a.getX(i);f[i*2+1]=1-a.getY(i)}m.geometry.setAttribute('uv',new THREE.BufferAttribute(f,2))})}
@@ -33,13 +34,13 @@ function defs(){
     ceramic:pbr('ceramic',{clearcoat:.8,clearcoatRoughness:.1},P),leather:pbr('leather'),rubber:pbr('rubber'),mud:pbr('mud'),
     plastic_dark:pl(0x3a3c40),plastic_mid:pl(0x7d7b76),plastic_cream:pl(0xd8c79a),plastic_clear:pl(0x8a8378,.7),keycap:pl(0xc9c2b2),keycap2:pl(0x8f8c86),keyred:pl(0xa52a1e),reelwhite:pl(0xe8e4d8),glossblack:flat(0x050506,.08,{clearcoat:1},P),
     velvet:flat(0x3c0d14,.95,{sheen:1,sheenColor:new THREE.Color(0x9a3a44),sheenRoughness:.45},P),
-    handblack:flat(0x0a0a0b,.55),glass:new P({color:0xffffff,roughness:.06,transparent:true,opacity:.13,envMapIntensity:2.2,depthWrite:false}),
+    handblack:flat(0x0a0a0b,.55),glass:new P({color:0x050505,roughness:.05,transparent:true,opacity:.10,envMapIntensity:2.0,depthWrite:false}),
     chrome:flat(0xf2f2f2,.12,{metalness:1}),bulb:flat(0xfff2d8,.1,{transparent:true,opacity:.6}),contact:pbr('steel'),
     redthread:flat(0x9c1216,.75,{sheen:1,sheenColor:new THREE.Color(0xff6a5a),sheenRoughness:.5},P),pencilpaint:flat(0x1d4a35,.35,{clearcoat:.7},P),graphite:flat(0x26262a,.35,{metalness:.4}),eraser:flat(0xb0605c,.85),
     bristle:flat(0x3a2c20,.8,{side:D}),striker:flat(0x35201c,.95),matchbox:flat(0xb23a24,.7),ash:flat(0x3a3836,1),coffee:flat(0x120804,.06,{clearcoat:1},P),
     lampgreen:flat(0x10382f,.28,{clearcoat:1,clearcoatRoughness:.15,metalness:.2},P),lampwhite:new THREE.MeshStandardMaterial({color:0xfff0d6,emissive:0xffb060,emissiveIntensity:1.4,roughness:.5,side:D}),bulbglow:new THREE.MeshStandardMaterial({color:0xffe0b0,emissive:0xffb868,emissiveIntensity:26}),
     led:flat(0x200604,.3,{emissive:0xff2a10,emissiveIntensity:0}),heatrod:flat(0x2a120c,.6,{emissive:0xff3a10,emissiveIntensity:.35}),coat:flat(0x1b1d22,.95,{side:D,normalMap:TEX.curtain_n,sheen:.5,sheenColor:new THREE.Color(0x35383f)},P),
-    skin:skin(0xffffff),skin_b:skin(0xffd2b4,.8),nail:flat(0x8f8168,.3,{clearcoat:.5},P),rice:flat(0xf3efe2,.25,{clearcoat:.9,clearcoatRoughness:.2,transmission:0,sheen:1,sheenColor:new THREE.Color(0xfff6e0)},P),
+    skin:skin(0xffffff),skin_b:skin(0xf4dccb,.7),lip_b:flat(0x7d5148,.38,{clearcoat:.5,clearcoatRoughness:.4},P),eyeball:flat(0xa89c90,.10,{clearcoat:1,clearcoatRoughness:.04},P),iris:flat(0x2a160c,.08,{clearcoat:1,clearcoatRoughness:.03},P),pupil:flat(0x040303,.05,{clearcoat:1,clearcoatRoughness:.03},P),browhair:flat(0x2b2019,.8,{side:D}),nail:flat(0x8f8168,.3,{clearcoat:.5},P),rice:flat(0xf3efe2,.25,{clearcoat:.9,clearcoatRoughness:.2,transmission:0,sheen:1,sheenColor:new THREE.Color(0xfff6e0)},P),
     shroud:pbr('cotton',{side:D,color:0x8f8a80}),shroud2:pbr('cotton',{side:D,color:0xc9b48e}),raincoat:flat(0x47505a,.3,{side:D,clearcoat:.8,clearcoatRoughness:.3,normalMap:TEX.leather_n,normalScale:new THREE.Vector2(.25,.25)},P),
     pencil:flat(0xffffff),batteryD:flat(0x7a1f16,.4,{metalness:.3}),
   });
@@ -57,8 +58,10 @@ function skin(color,scatter=.55){
   return m;
 }
 const cache={};
+/** 구운 구석 그늘은 살리되, 틈에 끼운 부품이 새까맣게 묻히지 않도록 바닥값을 둔다. 글자가 있는 부품은 거의 그대로 보이게 */
+function liftAO(g,k){const c=g.attributes.color;if(!c||g.userData.lift)return;g.userData.lift=1;const f=/^(dial|keycap2?|keyred|reclabel|caslabel|lip_b|eyeball|iris|pupil|screen2?)$/.test(k)?.86:.24;for(let i=0;i<c.count;i++)c.setXYZ(i,f+(1-f)*c.getX(i),f+(1-f)*c.getY(i),f+(1-f)*c.getZ(i))}
 export function model(name){ // 매번 새 사본. 재질은 이름으로 공유 사전에서.
-  const o=GLB[name].clone(true);o.traverse(m=>{if(m.isMesh){const k=m.material.name||m.material;const mm=MAT[k]||(cache[k]??=Object.assign(flat(0x888888,.6),{name:k,side:THREE.DoubleSide}));m.material=mm;m.userData.mat=k;const t=mm.transparent;m.castShadow=!t;m.receiveShadow=true;if(!m.geometry.attributes.color&&mm.vertexColors)m.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count*3).fill(1),3))}});
+  const o=GLB[name].clone(true);o.traverse(m=>{if(m.isMesh){const k=m.material.name||m.material;const mm=MAT[k]||(cache[k]??=Object.assign(flat(0x888888,.6),{name:k,side:THREE.DoubleSide}));m.material=mm;m.userData.mat=k;if(name!=='room'&&(!name.startsWith('fig')||/^(lip_b|eyeball|iris|pupil)$/.test(k)))liftAO(m.geometry,k);const t=mm.transparent;m.castShadow=!t;m.receiveShadow=true;if(!m.geometry.attributes.color&&mm.vertexColors)m.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count*3).fill(1),3))}});
   o.nodes={};o.traverse(n=>{if(n.name)o.nodes[n.name]??=n});return o;
 }
 export function setMat(root,name,mat){root.traverse(m=>{if(m.isMesh&&m.userData.mat===name)m.material=mat})}

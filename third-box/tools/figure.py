@@ -14,7 +14,9 @@ def cap(P,a,b,ra,rb=None):
     rb=ra if rb is None else rb; a=np.array(a,'f4'); b=np.array(b,'f4'); d=b-a; t=np.clip(((P-a)@d)/(d@d),0,1); return np.linalg.norm(P-a-t[...,None]*d,axis=-1)-(ra+(rb-ra)*t)
 def smin(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1); return b+(a-b)*h-k*h*(1-h)
 def smax(a,b,k): return -smin(-a,-b,k)
+FIELD={}
 def surf(name,D,lo,h,m,par,target,uvs=.45,cyl_uv=None,smooth_it=0):
+    FIELD[name]=(D,np.array(lo,'f4'),h)
     v,f,n,_=measure.marching_cubes(D,0,spacing=(h,h,h)); v=v+np.array(lo)
     v,f=fs.simplify(v.astype('f4'),f[:,::-1].astype('i4'),target_count=target)
     if cyl_uv is not None: 
@@ -30,7 +32,55 @@ def surf(name,D,lo,h,m,par,target,uvs=.45,cyl_uv=None,smooth_it=0):
     return o
 def noise3(shape,sig,seed):
     a=nd.gaussian_filter(np.random.default_rng(seed).standard_normal(shape).astype('f4'),sig); return a/a.std()
+def headb(par):
+    """밤을 새운 보통 사람의 얼굴: 눈꺼풀 사이로 젖은 눈알, 눈썹 올, 입술."""
+    h=.022; lo,hi=(-1.05,-1.25,-1.9),(1.05,1.15,1.35); P=grid(lo,hi,h); X=np.abs(P[...,0]); M=P.copy(); M[...,0]=X; Y=P[...,1]; Z=P[...,2]
+    d=ell(P,(0,.12,.42),(.74,.92,.80)); d=smin(d,ell(P,(0,-.24,-.05),(.59,.60,.72)),.3); d=smin(d,ell(P,(0,-.40,-.60),(.36,.38,.32)),.30); d=smin(d,ell(M,(.30,-.12,-.50),(.20,.34,.26)),.22)
+    d=smin(d,ell(M,(.37,-.50,-.12),(.20,.20,.17)),.22); d=smin(d,ell(M,(.25,-.69,.27),(.25,.11,.07)),.16)
+    d=smax(d,-ell(M,(.27,-.95,.07),(.21,.19,.13)),.13); d=smax(d,-ell(M,(.62,-.66,-.44),(.12,.18,.20)),.24)
+    lid=ell(M,(.265,-.66,.055),(.160,.160,.148)); d=smin(d,lid,.045)
+    slit=np.maximum(np.abs(Z-(.036-.9*(X-.255)**2))-.023*np.sqrt(np.clip(1-((X-.262)/.122)**2,0,1)),np.maximum(X-.392,.135-X)); d=np.where(Y<-.5,smax(d,-np.maximum(slit,Y+.66),.012),d)
+    cr=np.abs(Z-(.108-1.3*(X-.265)**2)); d=d+.016*np.exp(-(cr/.012)**2)*np.exp(-((X-.265)/.11)**2)*(Y<-.55)      # 쌍꺼풀 자리
+    cr=np.abs(Z-(-.075+1.5*(X-.25)**2)); d=d+.014*np.exp(-(cr/.016)**2)*np.exp(-((X-.24)/.10)**2)*(Y<-.5)            # 눈 밑 그늘
+    d=smin(d,cap(P,(0,-.76,.20),(0,-.94,-.12),.045,.066),.085); d=smin(d,ell(M,(.074,-.86,-.165),(.052,.066,.046)),.045); d=smax(d,-ell(M,(.045,-.93,-.215),(.024,.05,.020)),.02)
+    d=smax(d,-cap(P,(0,-.93,-.24),(0,-.92,-.34),.016,.022),.05)                                                       # 인중
+    d=smin(d,ell(P,(0,-.80,-.405),(.17,.080,.038)),.035); d=smin(d,ell(P,(0,-.79,-.482),(.145,.085,.047)),.04); d=smax(d,-ell(P,(0,-.93,-.440+0),(.18,.095,.007)),.014)
+    d=smax(d,-cap(M,(.15,-.86,-.17),(.27,-.72,-.42),.012,.020),.07); d=smax(d,-ell(P,(0,-.88,-.575),(.13,.05,.030)),.06)
+    e=ell(M,(.74,.12,.05),(.06,.17,.25)); e=smax(e,-ell(M,(.81,.08,.06),(.045,.10,.17)),.04); d=smin(d,e,.06)
+    d=smin(d,cap(P,(0,.16,-.4),(0,.30,-2.2),.40,.42),.16); d=smin(d,cap(M,(.43,.05,-.42),(.12,-.12,-1.75),.07,.06),.10)
+    d=d+.0022*noise3(d.shape,2.6,3)+.006*noise3(d.shape,9,4); D=d; L=np.array(lo)
+    F=lambda Q:nd.map_coordinates(D,np.moveaxis((Q-L)/h,-1,0),order=1,mode='nearest')
+    r=surf('head',d,lo,h,'skin_b',par,15000,.42,(0,.1,0))
+    # 입술: 살갗 위 얇은 막
+    b0,b1=(-.20,-1.0,-.56),(.20,-.62,-.34); hh=.0105; Q=grid(b0,b1,hh); x,z=Q[...,0],Q[...,2]
+    up=.034*np.sqrt(np.clip(1-(x/.165)**2,0,1))*(1-.35*np.exp(-(x/.028)**2)); dn=.050*np.sqrt(np.clip(1-(x/.150)**2,0,1)); m=np.where(z>-.440,z+.440-up,-.440-z-dn); surf('lips',smax(np.abs(F(Q))-.0085,m*.8,.004),b0,hh,'lip_b',par,1500,.42)
+    rs=np.random.default_rng(3)
+    for s in(-1,1):
+        c=Vector((s*.262,-.662,.046)); 
+        v=[];f=[];n1,n2=20,12;R=.126
+        def dome(name,R,a1,m):
+            v=[];f=[]
+            for i in range(n2+1):
+                a=a1*i/n2
+                for j in range(n1): t=j/n1*2*pi; v.append(c+Vector((math.sin(a)*math.cos(t)*R+ -s*.0,-math.cos(a)*R,math.sin(a)*math.sin(t)*R)))
+            for i in range(n2):
+                for j in range(n1): k=i*n1+j; f.append((k,k+n1,(i+1)*n1+(j+1)%n1,i*n1+(j+1)%n1))
+            return mesh(name,v,f,m,par,s=True)
+        dome('eyeb',R,1.5,'eyeball'); dome('iris',R+.0016,.40,'iris'); dome('pupil',R+.003,.17,'pupil')
+        # 눈썹과 속눈썹: 끝이 가는 올
+        v=[];f=[]
+        def hairq(p,q,w,sidev):
+            k=len(v); mid=(p+q)/2+Vector((0,-.012,0)); S=sidev*w; v.extend([p-S,p+S,mid-S*.8,mid+S*.8,q]); f.extend([(k,k+1,k+3,k+2),(k+2,k+3,k+4)])
+        def onskin(x,z):
+            yy=np.linspace(-1.1,-.3,400); g=F(np.stack([np.full(400,x),yy,np.full(400,z)],-1)); i=np.argmax(g<0); return yy[i]
+        for i in range(150):
+            u=rs.uniform(0,1); x=.115+.33*u; z=.250+.034*math.sin(min(u,.95)*2.4)-.075*u*u+rs.normal(0,.014*(1-.45*u)); x*=s; y=onskin(x,z); a=.9-1.0*u+rs.normal(0,.15); L_=.055+.02*rs.random(); q=(x+s*math.cos(a)*L_,z+math.sin(a)*L_*.8); y2=onskin(*q); hairq(Vector((x,y-.002,z)),Vector((q[0],y2-.010,q[1])),0.0030,Vector((-math.sin(a)*s,0,math.cos(a))))
+        for i in range(34):
+            u=i/33; x=(.150+.235*u); z=.036-.9*(x-.255)**2+.023*math.sqrt(max(0,1-((x-.262)/.122)**2))-.002; y=onskin(s*x,z+.012); hairq(Vector((s*x,y-.001,z)),Vector((s*(x+.03*(u-.35)),y-.045,z-.012+.012*rs.random())),.0035,Vector((1,0,0)))
+        mesh('browb',v,f,'browhair',par,s=False)
+    return r
 def head(par,kind):
+    if kind=='b': return headb(par)
     h=.032; lo,hi=(-1.05,-1.25,-1.9),(1.05,1.15,1.35); P=grid(lo,hi,h); X=np.abs(P[...,0]); M=P.copy(); M[...,0]=X
     d=ell(P,(0,.12,.42),(.74,.92,.80)); d=smin(d,ell(P,(0,-.22,-.05),(.60,.62,.78)),.3)
     d=smin(d,ell(P,(0,-.38,-.62),(.40,.42,.36)),.28)                      # 턱
@@ -47,7 +97,9 @@ def head(par,kind):
         d=smin(d,cap(P,(0,-.80,.16),(0,-.90,-.16),.055,.085),.10); d=smin(d,ell(M,(.075,-.86,-.18),(.065,.075,.05)),.05); d=smax(d,-ell(M,(.05,-.95,-.225),(.026,.05,.028)),.03)
         # 입: 귀밑까지 벌어진 주머니
         w=ell(P,(0,-.80,-.47),(.36,.42,.16)); curve=.16*X**2*3
-        Q=P.copy(); Q[...,2]-=curve; w=ell(Q,(0,-.80,-.50),(.37,.40,.155)); lip=ell(Q,(0,-.74,-.50),(.43,.17,.215)); d=smin(d,lip,.09); d=smax(d,-w,.045)
+        Q=P.copy(); Q[...,2]-=curve; w=ell(Q,(0,-.80,-.50),(.37,.40,.155)); lip=ell(Q,(0,-.74,-.50),(.43,.17,.215)); d=smin(d,lip,.09); d=smax(d,-w,.05)
+        # 찢어진 채 말려 들어간 얇은 입술: 고르지 않은 도톰한 테
+        e=np.abs(w+.012); ang=np.arctan2(Q[...,2]+.5,X); rimr=.030+.012*np.sin(ang*7+1.3)+.009*np.sin(ang*17); ring=np.sqrt(np.maximum(e,0)**2+np.maximum(-lip-.035,0)**2+np.maximum(lip-.0,0)**2)-rimr; d=smin(d,ring,.035)
         # 입가 주름
         for i,(a,b) in enumerate((((.42,-.62,-.30),(.52,-.42,-.10)),((.44,-.60,-.42),(.60,-.34,-.28)),((.42,-.58,-.55),(.56,-.32,-.50)))): d=smax(d,-cap(M,a,b,.022,.008),.05)
         for i in range(5): z=.62+.09*i; d=d+.012*np.exp(-((P[...,2]-z-.05*np.cos(X*4))/.018)**2)*(P[...,1]<-.3)*(X<.45)
@@ -133,12 +185,18 @@ def figA():
     r=empty('root'); hd=empty('headpivot',(0,0,0),r); head(hd,'a')
     # 입안 쌀알
     rs=np.random.default_rng(6); v=[];f=[]
-    for i in range(150):
-        x=rs.uniform(-.33,.33); q=x/.36; z=-.50+.16*x*x*3+rs.uniform(-.11,.10)*math.sqrt(max(0,1-q*q)); y=-.70-.16*math.sqrt(max(0,1-q*q))+rs.uniform(-.03,.05); a=rs.normal(size=3); a/=np.linalg.norm(a); a=Vector(a); u=a.orthogonal().normalized(); w=a.cross(u); k=len(v); c=Vector((x,y,z)); l,rd=.047,.02
-        for t,g in((-1,.25),(-.55,.85),(0,1),(.55,.85),(1,.25)):
-            for s in range(6): v.append(c+a*l*t+(u*math.cos(s/6*2*pi)+w*math.sin(s/6*2*pi))*rd*g)
+    def grain(c,a,l=.047,rd=.0195):
+        a=Vector(a).normalized(); u=a.orthogonal().normalized(); w=a.cross(u); k=len(v)
+        for t,g in((-1,.22),(-.62,.82),(0,1),(.62,.82),(1,.22)):
+            for s in range(6): v.append(Vector(c)+a*l*t+(u*math.cos(s/6*2*pi)+w*math.sin(s/6*2*pi))*rd*g)
         for q2 in range(4):
             for s in range(6): f.append((k+q2*6+s,k+q2*6+(s+1)%6,k+(q2+1)*6+(s+1)%6,k+(q2+1)*6+s))
+    # 가운데는 불룩하게 넘치고 입꼬리로 갈수록 안으로 꺼진다
+    for i in range(150):
+        q=np.clip(rs.normal(0,.46),-.93,.93); x=q*.335; ht=math.sqrt(1-q*q); t=rs.uniform(-1,1); z=-.515+.16*x*x*3+t*.118*ht
+        dep=.115*(1-q*q)*(1-.55*t*t); y=-.665-.10*ht-dep+rs.uniform(-.01,.05); a=rs.normal(size=3)*np.array([1,.55,.8]); grain((x,y,z),a)
+    # 아랫입술에 걸리고 턱에 붙은 몇 알
+    for x,y,z in((.05,-.925,-.665),(-.09,-.915,-.655),(.15,-.89,-.64),(-.02,-.90,-.735),(.075,-.86,-.80),(-.17,-.85,-.70)): grain((x,y,z),rs.normal(size=3)*np.array([1,.3,1]))
     mesh('rice',v,f,'rice',hd,s=False)
     b=empty('bodypivot',(0,.1,-1.7),r)
     B=[((0,.18,1.0),(0,.18,.1),.40,.62,.3),((-.95,.18,-.55),(.95,.18,-.55),.52,.52,.5),((0,.18,-.9),(0,.18,-4.2),1.30,1.42,.7),((0,.18,-4.2),(0,.18,-11.4),1.42,2.05,.6)]
@@ -169,12 +227,38 @@ def figC():
     def ex(P,d):
         f=P[...,1]<.1; X=np.abs(P[...,0]-.02); d=np.where(f,d-.05*np.exp(-(X/.10)**2)*(P[...,2]<-.2),d); d=np.where(f,d+.05*np.exp(-((P[...,0]-.17)/.035)**2)*(P[...,2]<-.2),d)
         for s in(-1,1): u=np.maximum(np.abs(P[...,0]-s*.86)-.40,np.abs(P[...,2]+5.0)-.09); d=np.where(f&(u<0),d-.05,d)
+        for s in(-1,1): d=smax(d,-cap(P,(s*1.74,-.24,-5.45),(s*1.76,-.24,-6.6),.30,.42),.05)   # 뚫린 소매 끝
         return d
     garment('coat',b,B,'raincoat',(-2.8,-2.3,-9.2),(2.8,2.5,.8),h=.085,target=20000,seed=12,fold=.115,F=(6,11,19),extra=ex,cut=lambda P:np.maximum(P[...,2]-.30,-(P[...,2]+8.75)))
     for i in range(6): cyl('btn',.075,.05,(.02,-.93-.05*i,-1.0-1.15*i),'handblack',b,rot=(pi/2,0,0),n=16)
     for s,n in((-1,'handL'),(1,'handR')):
-        e=empty(n,(s*1.74,-.42,-8.0),r); hand(n+'_m',e,(.22,.35,.25),.05,'skin_b',mirror=-s,long=1.0,target=4500); e.rotation_euler=(pi/2+.1,0,s*.3)
+        e=empty(n,(s*1.74,-.13,-7.75),r); hand(n+'_m',e,(.22,.35,.25),.05,'skin_b',mirror=-s,long=1.0,target=4500); e.rotation_euler=(pi/2+.02,0,s*.3)
     for s in(-1,1): tube('leg',[(s*.6,.2,-10),(s*.62,.2,-14.0)],[.46,.40],'coat',r,n=14); tube('boot',[(s*.62,.3,-12.6),(s*.62,.25,-13.8),(s*.64,-.3,-13.95),(s*.66,-.8,-14.0)],[.46,.44,.36,.24],'handblack',r,n=16)
+def field(out,D,lo,h,box,step):
+    """머리카락이 피해 갈 거리장: 성긴 격자에 int8(±.32)로 저장. 머리말은 크기 3, 원점 3, 간격 1."""
+    ax=[np.arange(a,b+step*.5,step) for a,b in zip(*box)]; G=np.stack(np.meshgrid(*ax,indexing='ij'),-1); q=(G-lo)/h
+    F=nd.map_coordinates(nd.gaussian_filter(D,.8),np.moveaxis(q,-1,0),order=1,mode='nearest')
+    # 격자 밖은 멀다고 본다
+    far=np.zeros(F.shape,bool)
+    for i in range(3): far|=(q[...,i]<0)|(q[...,i]>D.shape[i]-1)
+    F=np.where(far,np.maximum(F,.3),F); b=np.clip(np.round(F/.32*127),-127,127).astype('i1')
+    out.append(np.array([*F.shape,*[a[0] for a in ax],step],'<f4').tobytes()+b.tobytes()+b'\0'*(-b.size%4))
+def fields(k):
+    out=[]; D,lo,h=FIELD['head']; P=grid(lo,lo+(np.array(D.shape)-1)*h,h)[:D.shape[0],:D.shape[1],:D.shape[2]]
+    Me=P.copy(); Me[...,0]=np.abs(P[...,0]); D=np.minimum(D,ell(Me,(.74,.12,.05),(.13,.24,.33))); D=np.minimum(D,ell(P,(0,-.60,-.50),(.42,.36,.24)))                # 벌어진 입도 막힌 것으로
+    if k=='figA':
+        cut=.42+.58*np.clip((-P[...,1]+.15)/.9,0,1); D=np.minimum(D,np.maximum(ell(P,(0,.10,.42),(.80,.90,.87)),(cut-P[...,2])*.8))
+    else:
+        o=smin(ell(P,(0,.22,.28),(1.02,1.16,1.12)),ell(P,(0,.72,-.15),(.80,.85,1.0)),.35); o=smin(o,cap(P,(0,.24,-.7),(0,.22,-1.7),.86,1.02),.35); D=np.minimum(D,-np.minimum(o+.21,ell(P,(0,-1.02,-.06),(.66,.94,.94))))
+    field(out,D,lo,h,((-1.04,-1.24,-1.88),(1.04,1.14,1.34)),.08)
+    if k=='figA':
+        g=[];b=((-2.7,-2.4,-6.4),(2.7,2.4,.8)); st=.15; ax=[np.arange(a,c+st*.5,st) for a,c in zip(*b)]; G=np.stack(np.meshgrid(*ax,indexing='ij'),-1); F=None
+        for n in('robe','shawl'):
+            D,lo,h=FIELD[n]; q=(G-lo)/h; f=nd.map_coordinates(D,np.moveaxis(q,-1,0),order=1,mode='nearest'); far=np.zeros(f.shape,bool)
+            for i in range(3): far|=(q[...,i]<0)|(q[...,i]>D.shape[i]-1)
+            f=np.where(far,.32,f); F=f if F is None else np.minimum(F,f)
+        field(out,F.astype('f4'),np.array(b[0],'f4'),st,b,st)
+    open(OUT+f'/../../public/assets/models/{k}.sdf','wb').write(b''.join(out)); print('FIELD',k,len(b''.join(out))//1024,'KB')
 FIG=dict(figA=figA,figB=figB,figC=figC)
 def silhouette(name,arms=None):
     """젖빛 유리에 비칠 그림자(흑백 마스크)."""
@@ -184,7 +268,7 @@ def silhouette(name,arms=None):
     from PIL import Image; Image.open(sc.render.filepath).convert('L').save(OUT+f'/../../public/assets/tex/sil_{name}.webp',quality=80)
 if __name__=='__main__':
     for k in [a for a in sys.argv[1:] if a in FIG] or list(FIG):
-        reset(); FIG[k](); bake_ao(28,1.0); export(k)
+        reset(); FIG[k](); k!='figB' and fields(k); bake_ao(28,1.0); export(k)
         if 'sheet' in sys.argv:
             sheet('f_'+k,cam=(1.6,-7,.3) if k!='figB' else (0,-6,3.5),look=(0,-.3,-.7) if k!='figB' else (0,0,0),fov=36)
             if k!='figB': sheet('f2_'+k,cam=(6,-22,0),look=(0,0,-6),fov=40)

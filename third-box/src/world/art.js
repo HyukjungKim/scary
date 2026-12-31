@@ -18,14 +18,15 @@ export function matchboxMat(){return new THREE.MeshStandardMaterial({side:THREE.
 // 빛바랜 사진 속 사람
 let FAM=null;export const setFamily=im=>{FAM=im};
 // 가족사진: 입체로 찍은 원본 위에 도려낸 얼굴, 접힌 금, 날짜, 바랜 빛
-export function photo(kind,w=640,h=460){rs(17+kind);const c=cv(w,h,(x)=>{x.drawImage(FAM,0,0,w,h);x.globalCompositeOperation='multiply';x.fillStyle='#b9b0a2';x.fillRect(0,0,w,h);x.globalCompositeOperation='source-over';
+export function photo(kind,w=1024,h=736){rs(17+kind);const c=cv(w,h,(x)=>{x.drawImage(FAM,...CROP,0,0,w,h);x.globalCompositeOperation='multiply';x.fillStyle='#b9b0a2';x.fillRect(0,0,w,h);x.globalCompositeOperation='source-over';
     let g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'rgba(255,214,140,.30)');g.addColorStop(.4,'rgba(255,220,160,.06)');g.addColorStop(1,'rgba(120,60,20,.22)');x.fillStyle=g;x.fillRect(0,0,w,h);
-    if(kind===0){x.save();x.globalCompositeOperation='destination-out';x.fillStyle='#000';x.beginPath();const X=FACE[0]*w,Y=FACE[1]*h,r=23;for(let i=0;i<=17;i++){const a=i/17*6.283,q=r*(.90+R()*.2);x.lineTo(X+Math.cos(a)*q,Y+Math.sin(a)*q*1.22)}x.fill();x.restore()}
-    x.globalCompositeOperation='source-atop';x.strokeStyle='rgba(250,244,226,.85)';x.lineWidth=1.6;x.beginPath();x.moveTo(0,h*.60);x.lineTo(w*.38,h*.612);x.lineTo(w,h*.592);x.stroke();x.strokeStyle='rgba(60,40,20,.35)';x.lineWidth=1;x.beginPath();x.moveTo(0,h*.604);x.lineTo(w*.38,h*.616);x.lineTo(w,h*.596);x.stroke();
-    x.font='26px monospace';for(const[k,a]of[[5,.35],[0,.95]]){x.globalAlpha=a;x.shadowColor='#ff7a20';x.shadowBlur=k*2;x.fillStyle='#ffb055';x.fillText("'98  8 15",w-164,h-24)}x.globalAlpha=1;x.shadowBlur=0;
+    if(kind===0){x.save();x.globalCompositeOperation='destination-out';x.fillStyle='#000';x.beginPath();const X=FACE[0]*w,Y=FACE[1]*h,r=42;for(let i=0;i<=17;i++){const a=i/17*6.283,q=r*(.90+R()*.2);x.lineTo(X+Math.cos(a)*q,Y+Math.sin(a)*q*1.22)}x.fill();x.restore()}
+    x.globalCompositeOperation='source-atop';x.strokeStyle='rgba(250,244,226,.85)';x.lineWidth=2.4;x.beginPath();x.moveTo(0,h*.60);x.lineTo(w*.38,h*.612);x.lineTo(w,h*.592);x.stroke();x.strokeStyle='rgba(60,40,20,.35)';x.lineWidth=1;x.beginPath();x.moveTo(0,h*.604);x.lineTo(w*.38,h*.616);x.lineTo(w,h*.596);x.stroke();
+    x.font='38px monospace';for(const[k,a]of[[5,.35],[0,.95]]){x.globalAlpha=a;x.shadowColor='#ff7a20';x.shadowBlur=k*2;x.fillStyle='#ffb055';x.fillText("'98  8 15",w-236,h-34)}x.globalAlpha=1;x.shadowBlur=0;
     const d=x.getImageData(0,0,w,h),p=d.data;for(let i=0;i<p.length;i+=4){const n=(R()+R()-1)*26;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0);
   });return tex(cv(w+50,h+50,(x)=>{x.fillStyle='#e6dcc2';x.fillRect(0,0,w+50,h+50);x.clearRect(25,25,w,h);x.drawImage(c,25,25)}))}
-const FACE=[.505,.328];
+// 원본에서 잘라 쓰는 자리와, 그 안에서 세 번째 사람 얼굴이 있는 자리
+const CROP=[112,112,800,575],FACE=[(508-112)/800,(238-112)/575];
 // 벽 액자: i가 늘수록 아주 조금씩 다르다
 export function framePhoto(i){rs(41);return tex(cv(384,512,(x,w,h)=>{let g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5d584c');g.addColorStop(.6,'#8d836c');g.addColorStop(1,'#4a4236');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='#3a352c';x.fillRect(60,120,w-120,250);x.fillStyle='#575042';x.fillRect(150,190,84,180);x.fillStyle='#1c1914';x.fillRect(158,198,68,172);x.fillStyle='#2b271f';x.beginPath();x.moveTo(40,125);x.lineTo(w/2,60);x.lineTo(w-40,125);x.fill();
   if(i>=1){x.filter='blur(2px)';x.fillStyle='rgba(150,140,120,.55)';x.beginPath();x.ellipse(192,262-i*2,9+i*1.5,13+i*2,0,0,7);x.fill();x.fillRect(180-i,276,24+i*2,94);x.filter='none'}

@@ -31,7 +31,7 @@ export async function worn(g,S){
   await g.do(new Seek({r:.16,dwell:1.2,cur:[0,-.55],apply:c=>{g.ray.setFromCamera({x:c[0],y:c[1]},g.cam);L.position.copy(g.cam.position).addScaledVector(g.ray.ray.direction,4.6);L.quaternion.copy(g.cam.quaternion).multiply(Qe(Math.PI/2,0,0));g.camOv.f=f0-zoom*7;zoom*=.97},T,tip:'돋보기를 끌어 밑창을 살핀다'}));L.visible=false;g.camOv=null;g.lampHome();
   await g.say('돌아온 날 문 앞에 벗어 놓고 갔다. 맨발로 갔다.');
   await g.say('그럼 방파제의 신은 누가 새로 사서 놓았나. 부적을 깔고, 빨간 실로 꿰매서.');
-  if(b){await g.tween(.8,k=>{b.position.y=-k*2;b.scale.setScalar(Math.max(.001,1-k));a.position.x=-.62*(1-k)});b.removeFromParent()}await g.poseTo(v(0,1.1,.2),E(.5,.6,0));
+  if(b){await g.tween(.8,k=>{b.position.x=.62+k*1.6;b.scale.setScalar(Math.max(.001,1-k));a.position.x=-.62*(1-k)});b.removeFromParent()}await g.poseTo(v(0,1.1,.2),E(.5,.6,0));
 }
 // 3-3
 export async function sew(g,S){
@@ -53,7 +53,7 @@ export async function sew(g,S){
   await g.do(new Crank({at:()=>wp(n.wheel),turns:TN,r:.17,reach:.7,dir:-1,apply:a=>{const k=Math.min(1,a/(TN*6.2832));kk=K0+(1-K0)*k;n.wheel.rotation.x=a;n.needlebar.position.y=1.25-Math.max(0,Math.sin(a*2))*.16;paint(kk);if(V.L.length){V.L[V.L.length-1]=o.worldToLocal(wp(eye));V.draw()}const q=Math.floor(a/3.1416);if(q>last){last=q;Snd.play('sew',{at:'desk',g:.55,rate:.95+Math.random()*.1})}},tip:'손바퀴를 돌려 마저 박는다'}));
   await S.evDone();g.updates.delete(uf);
   g.lampFront();const fl=plane(LN*.6,WD*.6,paperMat(ct,{normalMap:TEX.cotton_n}),24);bend(fl,.02);g.scene.add(fl);const a0=wp(strip).add(v(-.4,.6,.6));Snd.play('cloth',{at:'desk',g:.5});strip.visible=false;const f2=()=>{const p=fl.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*3+g.time*1.6)*.03+Math.sin(p.getX(i)*7-g.time)*.012);p.needsUpdate=true;fl.geometry.computeVertexNormals()};g.updates.add(f2);
-  try{await g.tween(1.2,k=>{fl.position.lerpVectors(a0,v(0,1.75,1.7),k);fl.quaternion.copy(Qe(-1.4+.75*k,0,0));g.hold.position.y=.1-1.6*k;g.hold.position.z=.1-1.2*k});await g.say('“선영아 들어와라.”');await g.say('눈먼 손으로 더듬어 박던 글씨다. 어머니도 알고 있었다.');await g.tween(.7,k=>fl.position.set(0,1.75-k*2,1.7-k*2))}finally{g.lampHome();fl.removeFromParent();g.updates.delete(f2)}strip.visible=true;
+  try{await g.tween(1.2,k=>{fl.position.lerpVectors(a0,v(0,1.75,1.7),k);fl.quaternion.copy(Qe(-1.4+.75*k,0,0));g.hold.position.x=-.35-.75*k;g.hold.position.z=.1-1.9*k});await g.say('“선영아 들어와라.”');await g.say('눈먼 손으로 더듬어 박던 글씨다. 어머니도 알고 있었다.');await g.tween(.7,k=>fl.position.set(0,1.75-k*2,1.7-k*2))}finally{g.lampHome();fl.removeFromParent();g.updates.delete(f2)}strip.visible=true;
   await g.poseTo(v(0,.15,0),E(.32,.4,0));
 }
 // 3-4
@@ -80,7 +80,7 @@ export async function mirror(g,S){
 }
 // 3-5
 export async function tape2(g,S){
-  const o=recorderModel(),n=o.nodes;const lb=meshOf(o,'cas_label');lb.material=lb.material.clone();lb.material.map=decal(512,220,(x,w,h)=>{rs(7);x.fillStyle='#e6dfcc';x.fillRect(0,0,w,h);x.fillStyle='#3f6a80';x.fillRect(0,0,w,34);hand(x,'같은 것  누나 들려줄 것',w/2,100,54,'#23285a',-.02,'center');age(x,w,h,{edge:.3})});
+  const o=recorderModel(),n=o.nodes;const lb=meshOf(o,'cas_label');lb.material=lb.material.clone();lb.material.map=decal(512,220,(x,w,h)=>{rs(7);x.fillStyle='#e6dfcc';x.fillRect(0,0,w,h);x.fillStyle='#3f6a80';x.fillRect(0,0,w,34);hand(x,'같은 것  누나 들려줄 것',w/2,66,50,'#23285a',-.02,'center');age(x,w,h,{edge:.3});x.save();x.globalCompositeOperation='destination-out';x.fillStyle='#000';x.beginPath();x.roundRect?x.roundRect(82,96,348,88,34):x.rect(82,96,348,88);x.fill();x.restore()});
   const D=n.door;const C=n.cassette,home=C.position.clone();C.position.set(0,.95,1.9);C.rotation.x=.25;D.rotation.x=-1.1;
   await bring(g,o,{rot:E(.55,.12,0),pos:v(0,.75,.3),s:.9});await g.say('같은 녹음이 하나 더 있다. 내 녹음기에 넣어 보자.');
   const a=C.position.clone();await g.do(new Pull({from:()=>o.localToWorld(a.clone()),to:()=>o.localToWorld(home.clone()),r:.5,apply:k=>{C.position.lerpVectors(a,home,k).y+=Math.sin(k*3.14)*.25;C.rotation.x=.25*(1-k)},clickS:'clack',tip:'테이프를 끌어 넣는다'}));await g.tween(.4,k=>D.rotation.x=-1.1*(1-k));Snd.play('clack',{at:'desk'});
@@ -93,13 +93,15 @@ export async function tape2(g,S){
   await g.say('그날 밤 셋이 다 들었다. 아무도 열지 않았다.');await g.say('막내 목소리가 전화 속 그 목소리와 같다.');
 }
 // 3-6
-export function tableSet({own=true}={}){const o=model('tray'),n=o.nodes;setMat(o,'wooddark_top',MAT.wooddark);const bowl=own?model('bowl'):new THREE.Group();if(own){for(const k of['brass_wipe','brass_wipe2','brass_mark'])setMat(bowl,k,MAT.brass);bowl.nodes.lid.visible=false;bowl.scale.setScalar(.72)}else{const s=n.soup.clone(true);s.position.set(0,0,0);s.scale.setScalar(1.02);bowl.add(s)}
+export function tableSet({own=true}={}){const o=model('tray'),n=o.nodes;setMat(o,'wooddark_top',MAT.wooddark);const bowl=own?model('bowl'):new THREE.Group();if(own){for(const k of['brass_wipe','brass_wipe2','brass_mark'])setMat(bowl,k,MAT.brass);bowl.nodes.lid.visible=false;bowl.scale.setScalar(.64)}else{const s=n.soup.clone(true);s.position.set(0,0,0);s.scale.setScalar(1.02);bowl.add(s)}
   // 밥: 낟알을 하나하나 쌓는다
   const g=new THREE.CapsuleGeometry(.028,.05,3,6),N=420,m=new THREE.InstancedMesh(g,Object.assign(MAT.rice.clone(),{vertexColors:false}),N),d=new THREE.Object3D();rs(61);const r=own?.74:.52,y0=own?.74:.46;for(let i=0;i<N;i++){const a=R()*6.283,q=Math.sqrt(R()),h=Math.sqrt(Math.max(0,1-q*q));d.position.set(Math.cos(a)*q*r,y0+h*(own?.34:.24),Math.sin(a)*q*r);d.rotation.set(R()*6,R()*6,R()*6);d.updateMatrix();m.setMatrixAt(i,d.matrix)}m.castShadow=m.receiveShadow=true;const dome=new THREE.Mesh(new THREE.SphereGeometry(1,24,10,0,6.3,0,1.57),Object.assign(MAT.rice.clone(),{vertexColors:false}));dome.scale.set(r*.99,own?.33:.23,r*.99);dome.position.y=y0-.01;dome.receiveShadow=true;bowl.add(dome,m);o.add(bowl);o.bowl=bowl;return o}
-export const STAND={pos:v(-.62,2.62,.42),rot:Qe(-1.35,.3,0)};
+// 밥은 왼쪽, 국은 오른쪽, 수저는 맨 오른쪽: 상 안에 모두 들어간다
+export const SPOT=[v(-.72,1.27,.36),v(.46,1.27,.40),v(-.05,1.27,-.80),v(1.30,1.32,.05),v(1.10,1.32,.05)];
+export const STAND={pos:v(-.72,2.50,.36),rot:Qe(-1.35,.3,0)};
 export async function table(g,S){
-  const own=S.s.fate.bowl!=='b';const o=tableSet({own}),n=o.nodes;const pc=[o.bowl,n.soup,n.cup,n.chop,n.spoon];const to=[v(-.62,1.27,.42),v(.55,1.27,.42),v(0,1.27,-.75),v(1.45,1.32,.2),v(1.2,1.32,.2)];const at=[v(-1.1,.05,2.85),v(1.15,.05,2.75),v(.1,.05,2.5),v(1.5,.05,2.7),v(.15,.05,3.3)];pc.forEach(p=>p.visible=false);
-  await bring(g,o,{rot:E(0,0,0),pos:v(0,.08,-.75),s:.66});g.camOv={p:[0,6.9,5.6],l:[0,.75,.05],f:48};
+  const own=S.s.fate.bowl!=='b';const o=tableSet({own}),n=o.nodes;const pc=[o.bowl,n.soup,n.cup,n.chop,n.spoon];n.soup.scale.setScalar(.86);n.chop.scale.setScalar(.8);n.spoon.scale.setScalar(.8);const to=SPOT.map(p=>p.clone());const at=[v(-1.1,.05,2.85),v(1.15,.05,2.75),v(.1,.05,2.5),v(1.5,.05,2.7),v(.15,.05,3.3)];pc.forEach(p=>p.visible=false);
+  await bring(g,o,{rot:E(0,0,0),pos:v(-.30,.10,-.45),s:.66});g.camOv={p:[-.15,6.9,5.7],l:[-.15,.75,.2],f:48};
   await g.say('맨 밑에 작은 상이 있다. 밑판에 연필로 “누나 자리”라고 썼다.');pc.forEach((p,i)=>{p.visible=true;p.position.copy(at[i])});await g.say(own?'돌려주려던 놋그릇에 내 저녁밥을 떴다.':'놋그릇은 태웠다. 내 그릇에 저녁밥을 떴다.');
   const P=pc.slice(0,4).map((p,i)=>({o:p,to:to[i],at:at[i],anyTurn:true}));n.spoon.position.copy(at[4]);
   await g.do(new Fit({parent:o,P,plane:.9,lift:.25,snap:.6,pick:'ceramic',snd:'ceramic',tip:'그릇을 하나씩 상에 올린다'}));
