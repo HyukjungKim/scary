@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>심플 스도쿠</title>
+<meta name="claude:search" content="초급, 중급, 고급 세 단계로 즐기는 심플한 스도쿠 퍼즐 게임. 9×9 판의 칸을 고르고 숫자를 넣으며 메모, 지우기, 되돌리기와 타이머를 쓸 수 있다. 흰 바탕에 파란 글씨의 깔끔한 화면. Sudoku number puzzle game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#14161c);--ink:light-dark(#15171c,#eceef4);--soft:light-dark(#5d6370,#a2a8b8);
+--line:light-dark(#c9cdd6,#3b4050);--pen:light-dark(#1b4dd8,#8fb0ff);--on:light-dark(#fff,#0e1430);
+--peer:light-dark(#eef2fc,#1e2331);--same:light-dark(#cfdcff,#33457a);--pick:light-dark(#ffd84d,#7a6100);
+--bad:light-dark(#c8102e,#ff8a94);--badbg:light-dark(#ffe1e4,#4a1f28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+main{width:min(100%,540px,max(320px,calc(100dvh - 300px)));margin:auto;padding:20px 16px 28px;display:grid;gap:14px}
+header,nav,#tools{display:flex;gap:8px;align-items:center}
+header{justify-content:space-between}
+h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.03em}
+#time{font-size:20px;font-variant-numeric:tabular-nums;color:var(--soft)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+nav button,#tools button,dialog button{min-height:44px;flex:1;border-radius:8px;font-weight:600;white-space:nowrap}
+nav button{color:var(--soft)}
+nav [aria-pressed=true],#memo[aria-pressed=true],dialog .go{background:var(--pen);color:var(--on)}
+#tools button,dialog button{border:1px solid var(--line)}
+button:disabled{opacity:.35;cursor:default}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;border:2px solid var(--ink);container-type:inline-size;user-select:none;-webkit-user-select:none}
+#board button{aspect-ratio:1;border:solid var(--line);border-width:0 1px 1px 0;font-size:6.2cqw;line-height:1;color:var(--pen);display:grid;place-items:center;overflow:hidden}
+#board .r{border-right:2px solid var(--ink)}#board .b{border-bottom:2px solid var(--ink)}
+#board .e{border-right:0}#board .z{border-bottom:0}
+#board .given{color:var(--ink);font-weight:700}
+#board .peer{background:var(--peer)}#board .same{background:var(--same)}
+#board .bad{background:var(--badbg);color:var(--bad)}
+#board .pick{background:var(--pick)}
+#board :focus-visible{outline-offset:-3px}
+#board small{display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));width:100%;height:100%;font-size:3.1cqw;place-items:center;color:var(--soft)}
+#board .pick small{color:var(--ink)}
+#pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+#pad button{min-height:56px;border-radius:8px;background:var(--peer);font-size:24px;line-height:1.1;font-weight:600;color:var(--pen)}
+#pad small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+dialog{border:0;border-radius:14px;padding:24px;width:min(320px,calc(100% - 32px));background:var(--bg);color:var(--ink);text-align:center}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0;font-size:24px}dialog p{margin:6px 0 20px;color:var(--soft)}
+dialog div{display:flex;gap:8px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>스도쿠</h1><span id="time" role="timer" aria-label="경과 시간">0:00</span></header>
+<nav aria-label="난이도"><button id="lv0">초급</button><button id="lv1">중급</button><button id="lv2">고급</button></nav>
+<div id="board" role="group" aria-label="스도쿠 판"></div>
+<div id="pad" role="group" aria-label="숫자"></div>
+<div id="tools"><button id="undo">되돌리기</button><button id="erase">지우기</button><button id="memo">메모</button><button id="fresh">새 게임</button></div>
+</main>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT">새 게임을 할까요?</h2><p>지금 풀던 퍼즐은 사라집니다.</p><div><button id="askNo">계속 풀기</button><button id="askYes" class="go">새 게임</button></div></dialog>
+<dialog id="won" aria-labelledby="wonT"><h2 id="wonT">완성!</h2><p id="wonP"></p><div><button id="wonNo">닫기</button><button id="wonYes" class="go">새 게임</button></div></dialog>
+<script>
+{
+const $ = id => document.getElementById(id);
+const ALL = 511, NAMES = ['초급', '중급', '고급'], KEY = 'sudoku-v1';
+const range = [...Array(81).keys()];
+const row = i => i / 9 | 0, col = i => i % 9, box = i => (row(i) / 3 | 0) * 3 + (col(i) / 3 | 0);
+const units = [row, col, box].flatMap(f => [...Array(9).keys()].map(k => range.filter(i => f(i) === k)));
+const peers = range.map(i => range.filter(j => j !== i && (row(i) === row(j) || col(i) === col(j) || box(i) === box(j))));
+const bits = m => { let n = 0; for (; m; m &= m - 1) n++; return n; };
+const digit = m => 32 - Math.clz32(m);          // 비트 하나 → 숫자
+const shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const options = (g, i) => { let m = ALL; for (const p of peers[i]) if (g[p]) m &= ~(1 << g[p] - 1); return m; };
+
+// 해의 개수를 limit까지 센다. limit이 1이면 g에 해가 채워진 채로 남는다.
+function solve(g, limit) {
+  let at = -1, mask = 0, least = 10;
+  for (let i = 0; i < 81; i++) if (!g[i]) {
+    const m = options(g, i), n = bits(m);
+    if (n < least) { at = i; mask = m; least = n; if (n < 2) break; }
+  }
+  if (at < 0) return 1;
+  let found = 0;
+  for (const d of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) if (mask >> d - 1 & 1) {
+    g[at] = d;
+    found += solve(g, limit - found);
+    if (found >= limit) { if (limit > 1) g[at] = 0; return found; }
+  }
+  g[at] = 0;
+  return found;
+}
+
+// 한 칸 또는 한 줄만 보고 확정하는 기본 기법만으로 풀리는가
+function basic(puzzle) {
+  const g = [...puzzle];
+  for (let moved = true; moved;) {
+    moved = false;
+    for (let i = 0; i < 81; i++) if (!g[i]) {
+      const m = options(g, i);
+      if (bits(m) === 1) { g[i] = digit(m); moved = true; }
+    }
+    for (const u of units) for (let d = 1; d < 10; d++) {
+      if (u.some(i => g[i] === d)) continue;
+      const spots = u.filter(i => !g[i] && options(g, i) >> d - 1 & 1);
+      if (spots.length === 1) { g[spots[0]] = d; moved = true; }
+    }
+  }
+  return g.every(Boolean);
+}
+
+// 초급 40개, 중급 32개 힌트는 기본 기법으로 풀린다. 고급은 그 이상이 필요하다.
+function make(level) {
+  const target = [40, 32, 26][level];
+  let best;
+  for (let t = 0; t < 40; t++) {
+    const g = Array(81).fill(0);
+    solve(g, 1);
+    let left = 81;
+    for (const i of shuffle(range.slice(0, 41))) {
+      const j = 80 - i, a = g[i], b = g[j], n = i === j ? 1 : 2;
+      if (left - n < target) continue;
+      g[i] = g[j] = 0;
+      if (level < 2 ? basic(g) : solve([...g], 2) === 1) left -= n; else { g[i] = a; g[j] = b; }
+    }
+    const fits = level < 2 ? left <= target + 1 : left <= 30 && !basic(g);
+    if (fits) return g;
+    if (!best || (level === 2 && !basic(g))) best = g;
+  }
+  return best;
+}
+
+let games = [null, null, null], level = 0, memo = false, pick = 40, s;
+const start = l => ({ given: make(l), v: null, n: Array(81).fill(0), past: [], sec: 0, done: false });
+const begin = l => { const g = start(l); g.v = [...g.given]; return g; };
+const sane = g => g && [g.given, g.v, g.n].every(a => Array.isArray(a) && a.length === 81 && a.every(Number.isInteger)) && Array.isArray(g.past);
+try {
+  const d = JSON.parse(localStorage.getItem(KEY));
+  if (d) { games = [0, 1, 2].map(l => sane(d.games[l]) ? d.games[l] : null); level = [0, 1, 2].includes(d.level) ? d.level : 0; }
+} catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ games, level })); } catch {} };
+const clock = t => { const h = t / 3600 | 0, m = (t / 60 | 0) % 60, x = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const clash = i => s.v[i] && peers[i].some(p => s.v[p] === s.v[i]);
+
+$('board').innerHTML = range.map(i => `<button data-i="${i}"></button>`).join('');
+$('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button id="d${d}" data-d="${d}"></button>`).join('');
+const cells = [...$('board').children];
+
+function draw() {
+  const cur = s.v[pick];
+  cells.forEach((c, i) => {
+    const v = s.v[i], bad = clash(i), r = row(i), k = col(i);
+    c.className = [k === 8 ? 'e' : k % 3 === 2 && 'r', r === 8 ? 'z' : r % 3 === 2 && 'b', s.given[i] && 'given',
+      i === pick ? 'pick' : cur && v === cur ? 'same' : peers[pick].includes(i) && 'peer', bad && 'bad'].filter(Boolean).join(' ');
+    c.innerHTML = v || (s.n[i] ? '<small>' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<i style="font-style:normal">${s.n[i] >> d - 1 & 1 ? d : ''}</i>`).join('') + '</small>' : '');
+    c.tabIndex = i === pick ? 0 : -1;
+    c.setAttribute('aria-label', `${r + 1}행 ${k + 1}열, ${v || '빈칸'}${bad ? ', 숫자 겹침' : ''}`);
+    c.setAttribute('aria-pressed', i === pick);
+  });
+  for (let d = 1; d < 10; d++) {
+    const left = Math.max(0, 9 - s.v.filter(v => v === d).length), b = $('d' + d);
+    b.innerHTML = `${d}<small>${left}</small>`;
+    b.setAttribute('aria-label', `${d}, ${left}개 남음`);
+    b.disabled = s.done;
+  }
+  [0, 1, 2].forEach(l => $('lv' + l).setAttribute('aria-pressed', l === level));
+  $('memo').setAttribute('aria-pressed', memo);
+  $('undo').disabled = s.done || !s.past.length;
+  $('erase').disabled = s.done || !!s.given[pick] || !(cur || s.n[pick]);
+  $('memo').disabled = s.done;
+  $('time').textContent = clock(s.sec);
+}
+function open(l) {
+  level = l;
+  s = games[l] ||= begin(l);
+  save(); draw();
+}
+function fresh() { games[level] = null; memo = false; pick = 40; open(level); }
+function change(f) {
+  if (s.done || s.given[pick]) return;
+  s.past.push([[...s.v], [...s.n]]);
+  if (s.past.length > 100) s.past.shift();
+  f();
+  if (s.v.every(Boolean) && !range.some(clash)) {
+    s.done = true;
+    $('wonP').textContent = `${NAMES[level]} · ${clock(s.sec)}`;
+    $('won').showModal();
+  }
+  save(); draw();
+}
+function put(d) {
+  if (memo && s.v[pick]) return;
+  change(() => {
+    if (memo) { s.n[pick] ^= 1 << d - 1; return; }
+    if (s.v[pick] === d) { s.v[pick] = 0; return; }
+    s.v[pick] = d; s.n[pick] = 0;
+    for (const p of peers[pick]) s.n[p] &= ~(1 << d - 1);
+  });
+}
+const erase = () => { if (s.v[pick] || s.n[pick]) change(() => { s.v[pick] = s.n[pick] = 0; }); };
+const undo = () => { if (!s.done && s.past.length) { [s.v, s.n] = s.past.pop(); save(); draw(); } };
+const toggle = () => { if (!s.done) { memo = !memo; draw(); } };
+
+$('board').onclick = e => { const c = e.target.closest('button'); if (c) { pick = +c.dataset.i; draw(); } };
+$('pad').onclick = e => { const b = e.target.closest('button'); if (b) put(+b.dataset.d); };
+[0, 1, 2].forEach(l => $('lv' + l).onclick = () => open(l));
+$('undo').onclick = undo; $('erase').onclick = erase; $('memo').onclick = toggle;
+$('fresh').onclick = () => !s.done && s.past.length ? $('ask').showModal() : fresh();
+$('askNo').onclick = () => $('ask').close();
+$('askYes').onclick = () => { $('ask').close(); fresh(); };
+$('wonNo').onclick = () => $('won').close();
+$('wonYes').onclick = () => { $('won').close(); fresh(); };
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.ctrlKey || e.metaKey) { if (e.code === 'KeyZ' && !e.shiftKey) { e.preventDefault(); undo(); } return; }
+  if (e.altKey) return;
+  const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (step) {
+    e.preventDefault();
+    pick = (row(pick) + step[0] + 9) % 9 * 9 + (col(pick) + step[1] + 9) % 9;
+    draw(); cells[pick].focus();
+  } else if (/^[1-9]$/.test(e.key)) put(+e.key);
+  else if (['Backspace', 'Delete', '0'].includes(e.key)) { e.preventDefault(); erase(); }
+  else if (e.code === 'KeyN') toggle();   // 한글 입력 상태에서도 동작
+});
+setInterval(() => {
+  if (s.done || document.hidden || $('ask').open) return;
+  s.sec++; $('time').textContent = clock(s.sec); save();
+}, 1000);
+open(level);
+}
+</script>
+</body>
+</html>
