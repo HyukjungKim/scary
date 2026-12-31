@@ -75,7 +75,7 @@ export async function mirror(g,S){
   const q0=g.hold.quaternion.clone(),q1=Qe(1.12,0,0);let armed=true;const put=()=>{g.fig.show(1.15,3.55,12.2,Math.PI+.1,1.25);g.fig.nod=.12;g.fig.tilt=-.12;g.vlight.position.set(-1.5,7.5,9.4);g.vlight.intensity=0};
   g.wait(1.5).then(()=>Snd.play('steps',{at:'behind',g:.35,lp:700})).catch(()=>{});let up=false;
   await g.do(new Rake({sx:0,sy:-.75,goal:.88,tol:.12,apply:k=>{g.hold.quaternion.slerpQuaternions(q0,q1,k);if(k>.3&&!up){up=true;put()}if(up)g.vlight.intensity=16*Math.max(0,k-.35);g.fearT=k*.5},tip:'거울을 아래로 끌어 기울인다'}));
-  if(armed){armed=false;await g.scare(async()=>{g.fig.jit=.05;Snd.play('sting',{at:'behind',g:.9});g.fearT=.95;await g.wait(.85);g.room.lamp.flick=.6;await g.wait(.25);g.fig.hide()})}g.fig.hide();g.fig.jit=0;g.vlight.intensity=0;
+  if(armed){armed=false;await g.scare(async()=>{g.fig.jit=.05;Snd.play('sting3',{at:'behind',g:1.5});g.fearT=.95;await g.wait(.85);g.room.lamp.flick=.6;await g.wait(.25);g.fig.hide()})}g.fig.hide();g.fig.jit=0;g.vlight.intensity=0;
   await g.wait(1);g.fearT=.1;await g.say('돌아보니 아무도 없다. 거울 속 그 입 앞에는 김이 없었다.');g.fearT=0;g.updates.delete(uf);cur=0;U.k.value=0;await g.poseTo(v(0,1.4,.3),E(.55,0,.1));
 }
 // 3-5

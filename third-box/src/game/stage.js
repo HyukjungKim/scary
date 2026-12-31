@@ -29,7 +29,7 @@ export class Stage{
     for(const u of[...this.updates])if(u(dt)===false)this.updates.delete(u);
     this.room.view=this.view;if(this.pl){this.pl.intensity+=((this.view==='phone'?5:0)-this.pl.intensity)*Math.min(1,dt*2)}this.room.update(dt);this.fig.update(dt);this.vis.update(dt);this.hands.update(dt);this.fire.update(dt,this.fireT);
     if(this.verb){this.idle+=dt;this.verb.update?.(dt);this.hintUI(dt)}else $('#ghostf').style.opacity=0;this.keepAbove();
-    this.camera(dt);this.fear+=(this.fearT-this.fear)*(1-Math.exp(-dt*1.4));this.gfx.fx.fear=Math.min(1,this.fear);
+    this.camera(dt);this.fear+=(this.fearT-this.fear)*(1-Math.exp(-dt*1.4));this.gfx.fx.fear=Math.min(1,this.fear);if(this.view!=='title')Snd.mood(this.fear,this.time);
   }
   camera(dt){const W=this.camOv||VIEWS[this.view];const k=1-Math.exp(-dt*this.camK);const a=this.gfx.w/this.gfx.h;const wide=Math.max(0,a-.5);this.cp.lerp(this.w3.set(...W.p),k);this.cl.lerp(this.w3.set(...W.l),k);this.cf+=((W.f+Math.max(0,.46-a)*60)-this.cf)*k;
     const t=this.time,s=this.sway*(1+this.fear*1.5);const lx=this.lookOff[0],ly=this.lookOff[1];this.cam.position.set(this.cp.x+Math.sin(t*.43)*.035*s,this.cp.y+Math.sin(t*.95)*.028*s,this.cp.z+Math.sin(t*.31)*.02*s);this.w3.copy(this.cl);const d=this.w3.clone().sub(this.cam.position),L=d.length();const r=v(0,1,0).cross(d).normalize();this.w3.addScaledVector(r,-lx*L*.5).y+=ly*L*.5;this.cam.up.set(Math.sin(t*.37)*.0035*s,1,0);if(Math.abs(this.cam.fov-this.cf)>.01){this.cam.fov=this.cf;this.cam.updateProjectionMatrix()}this.cam.lookAt(this.w3);this.cam.updateMatrixWorld();

@@ -13,7 +13,7 @@ async function boot(){
   g.vlight=new THREE.PointLight(0xa8b8cc,0,14,1.6);g.scene.add(g.vlight);g.pl=new THREE.PointLight(0xffc890,0,9,1.6);g.pl.position.set(6.6,4.2,3.6);g.scene.add(g.pl);
   // 처음 나타날 때 끊기지 않도록 미리 그려 둔다
   g.fig.show(0,3,-5);g.vis.show(3,-7,-5);g.hands.root.visible=true;try{await gfx.r.compileAsync(gfx.scene,gfx.cam)}catch{}if(!TEST)gfx.render(.016);g.fig.hide();g.vis.hide();g.hands.root.visible=false;
-  g.hintOn=opt.hint!==false;$('#hint').checked=g.hintOn;$('#low').checked=low;$('#vol').value=opt.vol??80;$('#bri').value=opt.bri??100;Snd.volume((opt.vol??80)/100);gfx.fx.exposure=(opt.bri??100)/100;
+  g.hintOn=opt.hint!==false;$('#hint').checked=g.hintOn;$('#low').checked=low;$('#vol').value=opt.vol??80;$('#bri').value=opt.bri??100;Snd.volume((opt.vol??80)/100);Snd.preload();gfx.fx.exposure=(opt.bri??100)/100;
   title();if(!TEST){last=performance.now();requestAnimationFrame(loop)}
 }
 function title(){inGame=false;paused=false;Snd.suspend();document.body.classList.remove('play');$('#black').classList.remove('on');$('#title').classList.remove('off');$('#menu').hidden=true;$('#load').hidden=true;$('#card').classList.remove('on');const s=Save.load();$('#cont').hidden=!s;$('#new').hidden=false;$('#note').hidden=false;g.view='title';g.camOv=null;g.cp.set(...VIEWS.title.p);g.cl.set(...VIEWS.title.l);const n=(Save.opt().ends||[]).length;$('#note').firstChild.textContent=n?`세 가지 끝 가운데 ${n}가지를 보았습니다. 이어서 하면 마지막 문 앞에서 다시 고를 수 있습니다.`:'헤드폰을 쓰면 소리의 방향이 들립니다.'}

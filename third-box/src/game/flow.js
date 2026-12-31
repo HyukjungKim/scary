@@ -30,7 +30,7 @@ export class Flow{
   stop(){this.running=false;this.g.abort()}
   ambience(){Snd.loop('room','room',{g:.32});Snd.loop('rain','rain',{at:[0,8,-12],g:.75,wet:.1,lp:3600});Snd.loop('buzz','buzz',{at:'lamp',g:.10});}
   // 실패: 불이 죽고, 저장한 물건부터 다시
-  async fail(line){const g=this.g;if(this.failing)return;this.failing=true;g.locked=true;g.edges();g.hush();g.actsOff();try{Snd.play('slam',{at:'door',g:.8});g.fearT=1;g.room.lamp.flick=1.4;await g.wait(1.1);g.room.lamp.on=0;Snd.play('chew',{at:'behind',g:.9});if(line)await g.say(line,{t:2.6});await g.black(true,1.2);await g.wait(.6)}catch{}
+  async fail(line){const g=this.g;if(this.failing)return;this.failing=true;g.locked=true;g.edges();g.hush();g.actsOff();try{Snd.play('slam',{at:'door',g:.8});g.fearT=1;g.room.lamp.flick=1.4;await g.wait(1.1);g.room.lamp.on=0;Snd.play('chew',{at:'behind',g:.9});if(Snd.has('far4'))Snd.play('far4',{at:'behind',g:.6,rate:.8,wet:.6});if(line)await g.say(line,{t:2.6});await g.black(true,1.2);await g.wait(.6)}catch{}
     g.room.lamp.on=1;g.room.lamp.flick=0;this.failing=false;g.locked=false;g.verb=null;this.s.fl.fails=(this.s.fl.fails||0)+1;const sv=Save.load();if(sv){sv.fl.fails=this.s.fl.fails;sv.scares=g.scares;Save.put(sv)}g.abort()}
   reset(){const g=this.g;g.locked=false;g.edgeOn=false;g.tapView=null;g.view='desk';g.camOv=null;g.home='work';g.fearT=0;g.lampHome();g.room.lamp.on=1;g.room.lamp.power=1;g.room.doorT=0;g.room.knobT=0;g.room.doorU.vis.value=0;g.room.doorU.hand.value=0;g.room.glassU.sk.value=0;g.room.hs.t=0;g.room.hs.shake=0;for(const c of g.room.cloths){c.tc=0;c.wind=0}g.sway=1;this.ev=null;g.gfx.fx.flash=0;Snd.duck(1);g.flaps(0);g.edges()}
   async play(){const g=this.g,s=this.s;this.reset();this.ambience();EV.applyShift(this,s.shift,true);this.dressBoxes();
